@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101010">
+  <title>archive143_ — A place to keep memories</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101010;--panel:#191919;--muted:#a5a5a5;--line:#303030;--white:#f5f5f5}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:Inter,system-ui,Arial,sans-serif}
+    a{color:inherit}.wrap{max-width:1100px;margin:auto;padding:26px 20px 60px}
+    header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:8px 0 22px}
+    .logo{font-size:22px;font-weight:750;letter-spacing:-.8px}.nav{font-size:11px;letter-spacing:2px;color:var(--muted)}
+    .hero{padding:70px 0 38px}.eyebrow{font-size:10px;letter-spacing:3px;color:var(--muted)}
+    h1{font-size:clamp(38px,8vw,76px);line-height:.98;letter-spacing:-3px;margin:18px 0 15px;max-width:750px}
+    .sub{color:var(--muted);font-size:14px;line-height:1.7;max-width:480px}
+    .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:34px 0 22px}
+    button,.btn{border:1px solid var(--line);background:#202020;color:var(--white);padding:11px 15px;border-radius:3px;font-size:12px;cursor:pointer}
+    button:hover,.btn:hover{background:#303030}.primary{background:#f2f2f2;color:#111;border-color:#f2f2f2}
+    .sectionhead{display:flex;justify-content:space-between;align-items:center;margin:38px 0 17px}
+    h2{font-size:13px;letter-spacing:2px;margin:0}.count{color:var(--muted);font-size:11px}
+    .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .item{background:var(--panel);border:1px solid var(--line);min-width:0;overflow:hidden}
+    .item img,.item video{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#222}
+    .item .meta{padding:12px}.item .name{font-size:12px;overflow-wrap:anywhere}.item .date{font-size:10px;color:var(--muted);margin-top:5px}
+    .empty{border:1px dashed #444;padding:55px 18px;text-align:center;color:var(--muted);font-size:13px;grid-column:1/-1}
+    footer{border-top:1px solid var(--line);margin-top:60px;padding-top:18px;color:#777;font-size:10px;letter-spacing:1px}
+    dialog{border:1px solid #444;background:#171717;color:var(--white);border-radius:8px;width:min(440px,calc(100% - 28px));padding:24px}
+    dialog::backdrop{background:#000b}dialog h3{margin:0 0 8px}dialog p{font-size:12px;color:var(--muted);line-height:1.6}
+    input{width:100%;padding:12px;background:#101010;border:1px solid #444;color:white;margin:7px 0 12px;border-radius:3px}
+    .row{display:flex;gap:8px;flex-wrap:wrap}.status{font-size:12px;color:var(--muted);min-height:18px;margin:10px 0}
+    @media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding-top:55px}h1{letter-spacing:-2px}}
+    @media(max-width:420px){.grid{grid-template-columns:1fr}.item img,.item video{aspect-ratio:16/10}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="logo">archive143_</div><div class="nav">PHOTO · VIDEO · MEMORIES</div></header>
+  <section class="hero">
+    <div class="eyebrow">PERSONAL DIGITAL ARCHIVE</div>
+    <h1>A place to<br>keep memories.</h1>
+    <div class="sub">A collection of moments worth remembering.<br>Foto dan video, tersimpan dalam satu ruang.</div>
+    <div class="tools">
+      <button id="adminBtn">ADMIN LOGIN</button>
+      <button id="logoutBtn" hidden>LOG OUT</button>
+      <span class="count" id="adminState">PUBLIC GALLERY</span>
+    </div>
+  </section>
+  <div class="sectionhead"><h2>THE GALLERY</h2><div class="count" id="count">0 ITEMS</div></div>
+  <section class="grid" id="gallery"><div class="empty">Galeri masih kosong.<br>Konten yang ditambahkan admin akan muncul di sini.</div></section>
+  <footer>ARCHIVE143_ · A PRIVATE COLLECTION, OPEN TO VIEW</footer>
+</div>
+
+<dialog id="loginDialog">
+  <h3>Admin access</h3><p>Masuk menggunakan akun admin yang sudah dibuat di Supabase.</p>
+  <form id="loginForm">
+    <label class="count" for="email">EMAIL</label><input id="email" type="email" autocomplete="username" required>
+    <label class="count" for="password">PASSWORD</label><input id="password" type="password" autocomplete="current-password" required>
+    <div class="row"><button class="primary" type="submit">LOGIN</button><button type="button" id="closeLogin">CANCEL</button></div>
+  </form><div class="status" id="loginStatus"></div>
+</dialog>
+
+<dialog id="uploadDialog">
+  <h3>Add to archive</h3><p>Pilih foto atau video. File akan disimpan di penyimpanan Supabase.</p>
+  <form id="uploadForm">
+    <label class="count" for="file">PHOTO / VIDEO</label><input id="file" type="file" accept="image/*,video/*" required>
+    <label class="count" for="caption">CAPTION (OPTIONAL)</label><input id="caption" maxlength="100" placeholder="Tulis keterangan...">
+    <div class="row"><button class="primary" type="submit">UPLOAD</button><button type="button" id="closeUpload">CANCEL</button></div>
+  </form><div class="status" id="uploadStatus"></div>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // Isi dua nilai ini setelah membuat project Supabase. Petunjuk ada di README.md.
+  const SUPABASE_URL = "PASTE_SUPABASE_PROJECT_URL_HERE";
+  const SUPABASE_ANON_KEY = "PASTE_SUPABASE_ANON_KEY_HERE";
+  const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_ANON_KEY.includes("PASTE_");
+  const client = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+  const $ = id => document.getElementById(id);
+  const gallery = $("gallery");
+  let session = null;
+
+  function showSetupMessage(){
+    gallery.innerHTML = '<div class="empty">Website siap dikonfigurasi.<br>Ikuti README.md untuk menghubungkan database dan penyimpanan foto/video.</div>';
+    $("adminState").textContent = "SETUP REQUIRED";
+  }
+  function safeText(s){const d=document.createElement("div");d.textContent=s||"";return d.innerHTML}
+  function render(items){
+    $("count").textContent = `${items.length} ITEM${items.length===1?"":"S"}`;
+    gallery.innerHTML = "";
+    if(!items.length){gallery.innerHTML='<div class="empty">Belum ada foto atau video di sini.</div>';return}
+    items.forEach(item=>{
+      const card=document.createElement("article");card.className="item";
+      const isVideo=(item.mime_type||"").startsWith("video/");
+      const media=isVideo?document.createElement("video"):document.createElement("img");
+      media.src=item.public_url;media.controls=isVideo;media.loading="lazy";
+      if(!isVideo)media.alt=item.caption||"Archive photo";
+      const meta=document.createElement("div");meta.className="meta";
+      meta.innerHTML=`<div class="name">${safeText(item.caption||"Untitled memory")}</div><div class="date">${new Date(item.created_at).toLocaleDateString("id-ID",{day:"numeric",month:"long",year:"numeric"})}</div>`;
+      card.append(media,meta);gallery.append(card);
+    });
+  }
+  async function refresh(){
+    if(!client){showSetupMessage();return}
+    const {data,error}=await client.from("gallery").select("*").order("created_at",{ascending:false});
+    if(error){gallery.innerHTML='<div class="empty">Belum bisa memuat galeri. Periksa konfigurasi Supabase.</div>';return}
+    render(data||[]);
+  }
+  async function updateSession(){
+    if(!client)return;
+    const {data}=await client.auth.getSession();session=data.session;
+    $("adminState").textContent=session?"ADMIN MODE":"PUBLIC GALLERY";
+    $("logoutBtn").hidden=!session;
+    let uploadButton=$("uploadBtn");
+    if(session&&!uploadButton){
+      uploadButton=document.createElement("button");uploadButton.id="uploadBtn";uploadButton.className="primary";uploadButton.textContent="+ ADD PHOTO / VIDEO";
+      uploadButton.onclick=()=>$("uploadDialog").showModal();
+      $("adminBtn").after(uploadButton);
+    } else if(!session&&uploadButton) uploadButton.remove();
+  }
+  $("adminBtn").onclick=()=>client?$("loginDialog").showModal():alert("Lengkapi konfigurasi Supabase terlebih dahulu. Lihat README.md.");
+  $("closeLogin").onclick=()=>$("loginDialog").close();
+  $("closeUpload").onclick=()=>$("uploadDialog").close();
+  $("logoutBtn").onclick=async()=>{await client.auth.signOut();await updateSession();await refresh()};
+  $("loginForm").onsubmit=async e=>{
+    e.preventDefault();$("loginStatus").textContent="Memproses...";
+    const {error}=await client.auth.signInWithPassword({email:$("email").value,password:$("password").value});
+    $("loginStatus").textContent=error?error.message:"Login berhasil.";
+    if(!error){$("loginDialog").close();await updateSession();await refresh()}
+  };
+  $("uploadForm").onsubmit=async e=>{
+    e.preventDefault();const file=$("file").files[0];if(!file)return;
+    if(file.size>100*1024*1024){$("uploadStatus").textContent="Ukuran file maksimal 100 MB.";return}
+    $("uploadStatus").textContent="Mengunggah...";
+    const path=`${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+    const {error:upErr}=await client.storage.from("gallery").upload(path,file,{contentType:file.type,upsert:false});
+    if(upErr){$("uploadStatus").textContent=upErr.message;return}
+    const {data:urlData}=client.storage.from("gallery").getPublicUrl(path);
+    const {error:dbErr}=await client.from("gallery").insert({file_path:path,public_url:urlData.publicUrl,mime_type:file.type,caption:$("caption").value});
+    if(dbErr){$("uploadStatus").textContent=dbErr.message;return}
+    $("uploadForm").reset();$("uploadDialog").close();await refresh();
+  };
+  if(client){updateSession();refresh();client.auth.onAuthStateChange(()=>updateSession())}else showSetupMessage();
+</script>
+</body>
+</html>
